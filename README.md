@@ -53,8 +53,8 @@ maybempi is pure Python and has no dependencies.
 ## Install
 
 ``` bash
-pip install maybempi            # serial runs only
-pip install "maybempi[mpi]"     # with mpi4py, for MPI runs
+uv add maybempi            # serial runs only
+uv add "maybempi[mpi]"     # with mpi4py, for MPI runs
 ```
 
 ## Development
