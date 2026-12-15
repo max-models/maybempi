@@ -13,7 +13,7 @@ on:
 
 jobs:
   pyodide:
-    uses: max-models/starlight-theme/.github/workflows/pyodide.yml@v0
+    uses: max-models/maxpages/.github/workflows/pyodide.yml@v0
     with:
       # numpy is optional (collectives, testing, the demo and the tests import it)
       packages: numpy
