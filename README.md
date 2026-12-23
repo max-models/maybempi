@@ -63,7 +63,7 @@ With [uv](https://docs.astral.sh/uv/):
 
 ``` bash
 make install    # uv sync --extra dev, plus the pre-commit hooks
-make lint       # ruff check, ruff format --check, pyright
+make lint       # the pre-commit hooks on every file, and pyright
 make test       # pytest with coverage
 mpiexec -n 2 .venv/bin/python -m pytest src/maybempi/tests/mpi   # tests under a real launcher
 ```
