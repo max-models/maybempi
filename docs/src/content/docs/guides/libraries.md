@@ -69,6 +69,30 @@ petsc4py is not a dependency of maybempi; `petsc_comm` imports it when called an
 `ImportError` that says how to install it otherwise. Importing `petsc4py.PETSc` initializes
 PETSc, and MPI too if PETSc was built with MPI, so call it only where PETSc is used.
 
+## Failing ranks
+
+An exception ends only the rank that raised it. The others wait for it in their next collective,
+for ever, and the job keeps its cores. Put `maybempi.abort_on_error` on the main function of a
+script, or use it as a context manager, to end all ranks:
+
+```python
+import maybempi
+
+
+@maybempi.abort_on_error()
+def main():
+    run_simulation()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+The rank prints its traceback, then `COMM_WORLD.Abort(1)` ends the job. On one process the
+exception passes unchanged. It belongs in programs, not in libraries: an error that the caller
+would have caught ends the job too if it leaves the function. `python -m mpi4py script.py` does
+the same for a whole script, but such a job does not end when petsc4py was imported.
+
 ## Tests
 
 Tests can force either mode without a launcher: `maybempi.get_mpi(False)` returns the stand-in,

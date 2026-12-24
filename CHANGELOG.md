@@ -7,6 +7,8 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `maybempi.abort_on_error()`: a context manager and decorator that prints the exception of a rank
+  and ends the whole job, instead of leaving the other ranks waiting for it.
 - `maybempi.collectives`: `block` (a rank's share of `range(n)`), `gather_columns` and
   `gather_blocks` (`Allgatherv` of per-rank NumPy arrays in rank order), `allsum`, `allmax`,
   `size`, `rank` and `is_parallel`, for any communicator or `None`; one rank returns at once.

@@ -45,6 +45,8 @@ one process: `allreduce(x)` is `x`, `gather(x)` is `[x]`,
 - `maybempi.petsc_comm(comm)` gives the petsc4py communicator:
   `PETSc.COMM_SELF` for the stand-in or one process, `PETSc.Comm(comm)`
   otherwise (petsc4py is optional).
+- `@maybempi.abort_on_error()` on the main function ends the whole job
+  when one rank fails; without it the others wait for ever.
 - The `maybempi` command prints what it decides, and why:
   `mpirun -n 2 maybempi --init`.
 
