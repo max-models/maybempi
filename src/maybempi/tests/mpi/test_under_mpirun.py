@@ -66,16 +66,22 @@ def test_petsc_comm_spans_the_ranks():
     assert maybempi.petsc_comm(MPI.COMM_SELF) == PETSc.COMM_SELF
 
 
-@pytest.mark.skipif(maybempi.launched_under_mpi(), reason="already under a launcher")
-@pytest.mark.skipif(not has_mpi, reason="needs mpiexec and mpi4py")
-def test_mpiexec():
-    """``mpiexec -n 2 maybempi --init``: rank 0 prints one table for both ranks."""
+def _mpiexec() -> list[str]:
+    """``mpiexec -n 2``, allowing more ranks than cores."""
     command = ["mpiexec", "-n", "2"]
     help_text = subprocess.run(
         ["mpiexec", "--help"], capture_output=True, text=True, check=False
     ).stdout
     if "--oversubscribe" in help_text:  # Open MPI: allow more ranks than cores
         command.append("--oversubscribe")
+    return command
+
+
+@pytest.mark.skipif(maybempi.launched_under_mpi(), reason="already under a launcher")
+@pytest.mark.skipif(not has_mpi, reason="needs mpiexec and mpi4py")
+def test_mpiexec():
+    """``mpiexec -n 2 maybempi --init``: rank 0 prints one table for both ranks."""
+    command = _mpiexec()
     # a session of its own: the launcher may signal its process group when it ends
     result = subprocess.run(
         [*command, sys.executable, "-m", "maybempi", "--init"],
@@ -95,6 +101,37 @@ def test_mpiexec():
     assert ["MPI", "mpi4py"] in common_rows and ["size", "2"] in common_rows
     ranks = [line.split()[0] for line in per_rank.splitlines()[2:]]
     assert ranks == ["0", "1"], result.stdout
+
+
+@pytest.mark.skipif(maybempi.launched_under_mpi(), reason="already under a launcher")
+@pytest.mark.skipif(not has_mpi, reason="needs mpiexec and mpi4py")
+def test_a_failing_rank_ends_the_job():
+    """Rank 1 raises while rank 0 waits for it in a barrier."""
+    script = """
+import maybempi
+
+@maybempi.abort_on_error()
+def main():
+    comm = maybempi.get_mpi().COMM_WORLD
+    comm.Barrier()
+    if comm.Get_rank() == 1:
+        raise ValueError("no field")
+    comm.Barrier()
+
+main()
+"""
+    result = subprocess.run(  # (without the abort: a TimeoutExpired)
+        [*_mpiexec(), sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=60,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    assert result.returncode != 0
+    assert "[rank 1] Traceback" in result.stderr, result.stderr
+    assert "ValueError: no field" in result.stderr
 
 
 @under_mpi

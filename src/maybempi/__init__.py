@@ -15,12 +15,14 @@ environment the launcher sets up, without importing mpi4py, and returns either
 MPI``: the name resolves to ``get_mpi()`` when it is first imported.
 
 :mod:`maybempi.launch` holds the detection, :mod:`maybempi.serial` the stand-in,
-:mod:`maybempi.petsc` the conversion of a communicator for petsc4py.
+:mod:`maybempi.petsc` the conversion of a communicator for petsc4py,
+:mod:`maybempi.errors` the end of a job when one rank fails.
 """
 
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
+from maybempi.errors import abort_on_error
 from maybempi.launch import (
     LAUNCHER_VARIABLES,
     LOCAL_RANK_VARIABLES,
@@ -62,6 +64,7 @@ __all__ = [
     "SerialRequest",
     "SerialStatus",
     "__version__",
+    "abort_on_error",
     "get_mpi",
     "is_serial",
     "launched_under_mpi",
