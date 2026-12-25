@@ -5,6 +5,8 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - `maybempi.abort_on_error()`: a context manager and decorator that prints the exception of a rank
@@ -19,6 +21,11 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `maybempi.petsc_comm(comm)`: the petsc4py communicator for a maybempi or mpi4py
   communicator, `PETSc.COMM_SELF` for the serial stand-in and for one process,
   `PETSc.Comm(comm)` otherwise. petsc4py is imported only when it is called.
+
+## [0.1.2] - 2026-10-07
+
+### Added
+
 - Point-to-point messages from rank 0 to itself: `Send`/`Recv`, `Isend`/`Irecv`,
   `Ssend`/`Issend`, `Bsend`/`Rsend`, the object versions (`send`, `recv`, `isend`, `irecv`,
   `ssend`, `issend`), `Sendrecv_replace`, `Iprobe`/`Probe` and persistent requests
