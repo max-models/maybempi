@@ -1,5 +1,5 @@
 ---
-title: Using maybempi in a library
+title: Use in libraries
 description: Decide once, share the communicator, and tell serial from MPI runs.
 ---
 
@@ -48,6 +48,50 @@ if maybempi.is_serial(comm):
 else:
     run_distributed_solver(comm)
 ```
+
+## PETSc
+
+petsc4py takes mpi4py communicators but not the stand-in. `maybempi.petsc_comm` converts
+either: the stand-in, and any communicator of one process, become `PETSc.COMM_SELF`, so a
+serial run does not import mpi4py; larger communicators are wrapped with `PETSc.Comm(comm)`,
+which shares the MPI communicator rather than duplicating it:
+
+```python
+from petsc4py import PETSc
+
+import maybempi
+
+comm = maybempi.petsc_comm(MPI.COMM_WORLD)  # or petsc_comm() for COMM_WORLD
+matrix = PETSc.Mat().createAIJ(size=((local, total), (local, total)), comm=comm)
+```
+
+petsc4py is not a dependency of maybempi; `petsc_comm` imports it when called and raises an
+`ImportError` that says how to install it otherwise. Importing `petsc4py.PETSc` initializes
+PETSc, and MPI too if PETSc was built with MPI, so call it only where PETSc is used.
+
+## Failing ranks
+
+An exception ends only the rank that raised it. The others wait for it in their next collective,
+for ever, and the job keeps its cores. Put `maybempi.abort_on_error` on the main function of a
+script, or use it as a context manager, to end all ranks:
+
+```python
+import maybempi
+
+
+@maybempi.abort_on_error()
+def main():
+    run_simulation()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+The rank prints its traceback, then `COMM_WORLD.Abort(1)` ends the job. On one process the
+exception passes unchanged. It belongs in programs, not in libraries: an error that the caller
+would have caught ends the job too if it leaves the function. `python -m mpi4py script.py` does
+the same for a whole script, but such a job does not end when petsc4py was imported.
 
 ## Tests
 

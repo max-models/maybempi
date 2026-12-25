@@ -5,10 +5,8 @@ on:
     branches:
       - main
       - devel
+  # any base: a stacked pull request targets the branch below it
   pull_request:
-    branches:
-      - main
-      - devel
 
 jobs:
   pytest:
@@ -46,9 +44,9 @@ jobs:
   minimal:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
 
@@ -75,13 +73,13 @@ jobs:
         mpi: ["openmpi", "mpich"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: mpi4py/setup-mpi@v1
         with:
           mpi: ${{ matrix.mpi }}
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
           enable-cache: true
@@ -89,7 +87,9 @@ jobs:
       - name: Install project with mpi4py built against ${{ matrix.mpi }}
         run: |
           uv sync --extra test
-          uv pip install --no-binary mpi4py mpi4py
+          # without the uv cache, which both matrix jobs share: a wheel built against the other MPI
+          # fails to load (libmpich.so.12 under Open MPI)
+          uv pip install --no-cache --no-binary mpi4py mpi4py
 
       - name: Unit tests, including the mpi4py comparison and mpiexec from Python
         run: .venv/bin/python -m pytest -q src/maybempi/tests
@@ -99,3 +99,37 @@ jobs:
           if [ "${{ matrix.mpi }}" = "openmpi" ]; then OVERSUBSCRIBE=--oversubscribe; fi
           mpiexec -n 2 $OVERSUBSCRIBE .venv/bin/python -m pytest -q -p no:cacheprovider src/maybempi/tests/mpi
           mpiexec -n 2 $OVERSUBSCRIBE .venv/bin/maybempi --init
+
+  # petsc_comm with a real petsc4py: PETSc, petsc4py, mpi4py and Open MPI from conda-forge.
+  petsc:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up PETSc, petsc4py and MPI
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: petsc
+          create-args: python=3.12 petsc4py mpi4py openmpi
+          cache-environment: true
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install project
+        run: uv pip install --python "$(which python)" -e ".[test]"
+
+      - name: Unit tests and tests under mpiexec -n 2
+        env:
+          OMP_NUM_THREADS: "1"
+          # conda-forge's Open MPI picks UCX, which cannot open the runners' network device
+          # (uct_iface_open ... mana_0 failed); use the ob1 and shared-memory transports instead.
+          OMPI_MCA_pml: ob1
+          OMPI_MCA_osc: ^ucx
+        run: |
+          python -c "from petsc4py import PETSc; print(PETSc.Sys.getVersion())"
+          python -m pytest -q src/maybempi/tests
+          mpiexec -n 2 --oversubscribe python -m pytest -q -p no:cacheprovider src/maybempi/tests/mpi

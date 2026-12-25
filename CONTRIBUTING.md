@@ -10,12 +10,11 @@ cd maybempi
 make install          # uv sync with the dev extra and the pre-commit hooks
 ```
 
-Without uv:
+Or by hand:
 
 ```bash
-python -m venv env && source env/bin/activate
-pip install -e ".[dev]"
-pre-commit install
+uv sync --extra dev
+uv run pre-commit install
 ```
 
 ## Develop
@@ -40,7 +39,7 @@ and changelog manually.
 ## Pull requests
 
 Open the PR against `devel`. CI runs the tests on every supported Python version, ruff, pyright,
-the tutorials and the documentation build. One approving review is required to merge.
+the example notebooks and the documentation build. One approving review is required to merge.
 
 ## Releases
 

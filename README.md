@@ -42,6 +42,11 @@ one process: `allreduce(x)` is `x`, `gather(x)` is `[x]`,
 - `maybempi.is_serial(MPI)` tells the stand-in from mpi4py.
 - `maybempi.local_rank()` gives the node-local rank before `MPI_Init`,
   e.g. to pick a GPU.
+- `maybempi.petsc_comm(comm)` gives the petsc4py communicator:
+  `PETSc.COMM_SELF` for the stand-in or one process, `PETSc.Comm(comm)`
+  otherwise (petsc4py is optional).
+- `@maybempi.abort_on_error()` on the main function ends the whole job
+  when one rank fails; without it the others wait for ever.
 - The `maybempi` command prints what it decides, and why:
   `mpirun -n 2 maybempi --init`.
 
@@ -50,8 +55,8 @@ maybempi is pure Python and has no dependencies.
 ## Install
 
 ``` bash
-pip install maybempi            # serial runs only
-pip install "maybempi[mpi]"     # with mpi4py, for MPI runs
+uv add maybempi            # serial runs only
+uv add "maybempi[mpi]"     # with mpi4py, for MPI runs
 ```
 
 ## Development
@@ -60,7 +65,7 @@ With [uv](https://docs.astral.sh/uv/):
 
 ``` bash
 make install    # uv sync --extra dev, plus the pre-commit hooks
-make lint       # ruff check, ruff format --check, pyright
+make lint       # the pre-commit hooks on every file, and pyright
 make test       # pytest with coverage
 mpiexec -n 2 .venv/bin/python -m pytest src/maybempi/tests/mpi   # tests under a real launcher
 ```
@@ -71,8 +76,8 @@ Commits](https://www.conventionalcommits.org/); see
 
 The documentation in `docs/` is an [Astro](https://astro.build/) +
 [Starlight](https://starlight.astro.build/) site with the executed
-notebooks from `tutorials/` and an API reference generated from the
-docstrings. It needs Node 22 or newer:
+example notebooks from `tutorials/` and an API reference generated from
+the docstrings. It needs Node 22 or newer:
 
 ``` bash
 make docs-install     # npm packages and the Python docs extra

@@ -1,7 +1,7 @@
 # Development environment (uv), README (Quarto) and the documentation site (docs/, Astro + Starlight).
-# Notebook tool: docs/tools/notebooks.py.
+# Notebook tool: starlight-notebooks, from @max-models/maxpages (docs/node_modules).
 PYTHON ?= .venv/bin/python
-NOTEBOOKS = $(PYTHON) docs/tools/notebooks.py
+NOTEBOOKS = cd docs && $(DOCS_ENV) npx starlight-notebooks
 DOCS_ENV = DOCS_PYTHON=$(shell $(PYTHON) -c "import sys; print(sys.executable)")
 FORCE ?=
 
@@ -17,9 +17,8 @@ install:  ## uv sync with the dev extra, and the pre-commit hooks
 test:  ## pytest with coverage
 	uv run pytest --cov .
 
-lint:  ## ruff and pyright
-	uv run ruff check .
-	uv run ruff format --check .
+lint:  ## the pre-commit hooks on every file, and pyright, as in CI
+	uvx pre-commit run --all-files
 	uv run pyright src/
 
 readme:  ## render README.md from README.qmd with quarto
@@ -30,10 +29,10 @@ readme-check:  ## fail if README.md is out of date with README.qmd
 	git diff --exit-code README.md
 
 docs-install:  ## Python docs extra and the npm packages
-	$(PYTHON) -m pip install -e ".[docs]"
+	uv sync --extra docs
 	cd docs && npm ci
 
-docs-notebooks:  ## execute the changed tutorials and convert all of them (FORCE=1 reruns all)
+docs-notebooks:  ## execute the changed notebooks and convert all of them (FORCE=1 reruns all)
 	$(NOTEBOOKS) execute $(if $(FORCE),--force,)
 	$(NOTEBOOKS) convert
 
