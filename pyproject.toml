@@ -79,3 +79,4 @@ ini_options.addopts = "-ra"
 run.omit = [ "*/tests/*" ]
 run.source = [ "maybempi" ]
 report.show_missing = true
+report.fail_under = 95
