@@ -5,6 +5,12 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- CI: a pull request into `devel` tests Python 3.10 and 3.14 and Open MPI. The other Pythons, MPICH
+  and PETSc run every night on `devel` and on pull requests into `main`. A failure of the nightly run
+  opens an issue.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

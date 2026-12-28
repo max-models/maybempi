@@ -1,5 +1,8 @@
 name: Test Pytest
 
+# A pull request into devel and a push to devel test the oldest and the newest Python and Open MPI;
+# a pull request into main and the nightly run of devel every Python, MPICH and PETSc too.
+
 on:
   push:
     branches:
@@ -7,14 +10,32 @@ on:
       - devel
   # any base: a stacked pull request targets the branch below it
   pull_request:
+  schedule:
+    - cron: "53 1 * * *" # does nothing if devel did not change
+  workflow_dispatch: # everything, on any branch
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
+  plan:
+    permissions:
+      actions: read
+      contents: read
+    uses: max-models/template-python/.github/workflows/shared_plan.yml@devel
+
   pytest:
+    needs: plan
+    if: needs.plan.outputs.level != 'none'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ${{ fromJSON(needs.plan.outputs.level == 'light' && '["3.10", "3.14"]' || '["3.10", "3.11", "3.12", "3.13", "3.14"]') }}
 
     steps:
       - name: Checkout code
@@ -42,6 +63,8 @@ jobs:
 
   # The package itself has no dependencies: it must import and decide without numpy or mpi4py.
   minimal:
+    needs: plan
+    if: needs.plan.outputs.level != 'none'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -62,6 +85,8 @@ jobs:
 
   # Real MPI: the tests in src/maybempi/tests/mpi under mpiexec, with two MPI implementations.
   mpi:
+    needs: plan
+    if: needs.plan.outputs.level != 'none'
     runs-on: ubuntu-latest
     env:
       # MPICH talks through UCX, which otherwise tries the runner's RDMA device (mana_0) and
@@ -70,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mpi: ["openmpi", "mpich"]
+        mpi: ${{ fromJSON(needs.plan.outputs.level == 'light' && '["openmpi"]' || '["openmpi", "mpich"]') }}
 
     steps:
       - uses: actions/checkout@v7
@@ -102,6 +127,8 @@ jobs:
 
   # petsc_comm with a real petsc4py: PETSc, petsc4py, mpi4py and Open MPI from conda-forge.
   petsc:
+    needs: plan
+    if: needs.plan.outputs.level == 'full'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -137,16 +164,27 @@ jobs:
   # The one check that a PR into devel requires: it fails unless every job above passed.
   tests-ok:
     if: always()
-    needs: [pytest, minimal, mpi, petsc]
+    needs: [plan, pytest, minimal, mpi, petsc]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Check that every job passed
         env:
           RESULTS: ${{ toJSON(needs) }}
-          MAY_SKIP: ""
+          MAY_SKIP: ${{ needs.plan.outputs.level == 'none' && 'pytest minimal mpi petsc' || needs.plan.outputs.level == 'light' && 'petsc' || '' }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e --arg skip "$MAY_SKIP" 'all(to_entries[];
             .value.result == "success"
             or (.value.result == "skipped" and (.key | IN($skip | split(" ")[]))))' > /dev/null
+
+  # An issue when the full tests of devel fail, closed when they pass again.
+  report:
+    if: always() && github.event_name != 'pull_request' && !contains(fromJSON('["light", "none"]'), needs.plan.outputs.level)
+    needs: [plan, pytest, minimal, mpi, petsc]
+    permissions:
+      actions: read
+      issues: write
+    uses: max-models/template-python/.github/workflows/shared_failure_issue.yml@devel
+    with:
+      results: ${{ toJSON(needs) }}
